@@ -11,7 +11,7 @@ public final class EtaCalculator {
 
     private static final double METERS_PER_SECOND = 25 / 3.6; // 25 km/h in city traffic
     private static final double ROAD_FACTOR = 1.3;            // roads are longer than a straight line
-    private static final long COOKING_SECONDS = 15 * 60;
+    static final long COOKING_SECONDS = 15 * 60;
     private static final long FIND_RIDER_SECONDS = 5 * 60;    // used while no rider is known
     private static final long HANDOVER_SECONDS = 2 * 60;      // parking, stairs, doorbell
 
@@ -38,8 +38,12 @@ public final class EtaCalculator {
         return Math.max(0, COOKING_SECONDS - Duration.between(order.acceptedAt(), now).toSeconds());
     }
 
-    private static long travel(double lat1, double lng1, double lat2, double lng2) {
-        return Math.round(distanceMeters(lat1, lng1, lat2, lng2) * ROAD_FACTOR / METERS_PER_SECOND);
+    static long travel(double lat1, double lng1, double lat2, double lng2) {
+        return travelTime(distanceMeters(lat1, lng1, lat2, lng2));
+    }
+
+    static long travelTime(double straightLineMeters) {
+        return Math.round(straightLineMeters * ROAD_FACTOR / METERS_PER_SECOND);
     }
 
     // Haversine formula: distance between two points on a sphere
