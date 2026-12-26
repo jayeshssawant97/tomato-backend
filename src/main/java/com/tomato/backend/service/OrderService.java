@@ -24,12 +24,14 @@ public class OrderService {
     private final OrderRepository orders;
     private final RestaurantRepository restaurants;
     private final MenuItemRepository menuItems;
+    private final OfferService offerService;
 
     public OrderService(OrderRepository orders, RestaurantRepository restaurants,
-                        MenuItemRepository menuItems) {
+                        MenuItemRepository menuItems, OfferService offerService) {
         this.orders = orders;
         this.restaurants = restaurants;
         this.menuItems = menuItems;
+        this.offerService = offerService;
     }
 
     // Not @Transactional on purpose: after a unique-key clash we must read in a new transaction
@@ -94,6 +96,12 @@ public class OrderService {
         }
 
         order.moveTo(next);
+        switch (next) {
+            case READY -> offerService.orderReady(order);
+            case DELIVERED -> offerService.orderDelivered(order);
+            case CANCELLED -> offerService.orderCancelled(order);
+            default -> { }
+        }
         return order;
     }
 

@@ -1,6 +1,6 @@
 package com.tomato.backend.exception;
 
-import jakarta.persistence.QueryTimeoutException;
+import org.springframework.dao.QueryTimeoutException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataAccessResourceFailureException;
