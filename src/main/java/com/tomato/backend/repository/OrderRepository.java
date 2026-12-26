@@ -1,5 +1,6 @@
 package com.tomato.backend.repository;
 
+import com.tomato.backend.dto.TrackedOrder;
 import com.tomato.backend.entity.Order;
 import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -17,4 +18,11 @@ public interface OrderRepository extends JpaRepository<Order, UUID> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select o from Order o where o.id = :id")
     Optional<Order> findForUpdate(UUID id);
+    @Query("""
+            select new com.tomato.backend.dto.TrackedOrder(
+                o.id, o.status, o.riderId, o.acceptedAt, r.lat, r.lng, o.dropLat, o.dropLng)
+            from Order o join Restaurant r on r.id = o.restaurantId
+            where o.id = :id
+            """)
+    Optional<TrackedOrder> findTracked(UUID id);
 }

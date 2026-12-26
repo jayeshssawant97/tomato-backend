@@ -29,11 +29,11 @@ public class JwtAuthFilter extends OncePerRequestFilter {
                                     HttpServletResponse response,
                                     FilterChain chain) throws ServletException, IOException {
 
-        String header = request.getHeader(HttpHeaders.AUTHORIZATION);
+        String token = findToken(request);
 
-        if (header != null && header.startsWith("Bearer ")) {
+        if (token != null) {
             try {
-                AuthUser user = jwtService.parse(header.substring(7).trim());
+                AuthUser user = jwtService.parse(token);
                 var authentication = new UsernamePasswordAuthenticationToken(
                         user, null,
                         List.of(new SimpleGrantedAuthority("ROLE_" + user.role().name())));
@@ -47,5 +47,17 @@ public class JwtAuthFilter extends OncePerRequestFilter {
         }
 
         chain.doFilter(request, response);
+    }
+
+    private String findToken(HttpServletRequest request) {
+        String header = request.getHeader(HttpHeaders.AUTHORIZATION);
+        if (header != null && header.startsWith("Bearer ")) {
+            return header.substring(7).trim();
+        }
+        // Browsers cannot add headers to an EventSource, so live tracking also takes ?token=
+        if (request.getMethod().equals("GET") && request.getServletPath().matches("/api/orders/[^/]+/track")) {
+            return request.getParameter("token");
+        }
+        return null;
     }
 }

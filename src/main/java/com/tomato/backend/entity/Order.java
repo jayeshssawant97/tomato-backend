@@ -1,5 +1,5 @@
 package com.tomato.backend.entity;
-
+import com.tomato.backend.service.OrderChangeListener;
 import jakarta.persistence.*;
 
 import java.math.BigDecimal;
@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.UUID;
 
 @Entity
+@EntityListeners(OrderChangeListener.class)
 @Table(name = "orders",
         uniqueConstraints = @UniqueConstraint(
                 name = "uk_order_idempotency", columnNames = {"customerId", "idempotencyKey"}))
