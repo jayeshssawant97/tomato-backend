@@ -12,6 +12,7 @@ every order delivered, no order accepted by two riders, no rider over capacity.
 import argparse
 import hashlib
 import hmac
+import http.client
 import json
 import math
 import os
@@ -150,15 +151,20 @@ def track(order_id, token):
     """Follows one order over SSE until the server ends the stream."""
     last = None
     while not stop.is_set():
-        with urllib.request.urlopen(request("GET", f"/orders/{order_id}/track", token), timeout=30) as stream:
-            for line in stream:
-                if line.startswith(b"data:"):
-                    last = json.loads(line[5:])
-                    if last["rider"] and last["rider"]["lat"] is not None:
-                        stats.add("positions_seen")
+        try:
+            with urllib.request.urlopen(request("GET", f"/orders/{order_id}/track", token), timeout=30) as stream:
+                for line in stream:
+                    if line.startswith(b"data:"):
+                        last = json.loads(line[5:])
+                        if last["rider"] and last["rider"]["lat"] is not None:
+                            stats.add("positions_seen")
+        except (OSError, http.client.HTTPException) as e:
+            if isinstance(e, urllib.error.HTTPError) and e.code < 500:
+                raise
         if last and last["status"] in ("DELIVERED", "CANCELLED"):
             stats.add("tracked")
             return
+        stop.wait(1)  # the stream ended early (hosts limit its length): connect again, like a browser
 
 
 class Rider:

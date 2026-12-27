@@ -5,6 +5,7 @@ import com.tomato.backend.dto.NearbyRider;
 import com.tomato.backend.dto.RiderPosition;
 import com.tomato.backend.exception.ApiException;
 import com.tomato.backend.service.RiderLocationService;
+import com.tomato.backend.service.RequestDispatcher;
 import io.swagger.v3.oas.annotations.Operation;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.DecimalMax;
@@ -23,9 +24,11 @@ import java.util.UUID;
 public class RiderController {
 
     private final RiderLocationService locations;
+    private final RequestDispatcher dispatcher;
 
-    public RiderController(RiderLocationService locations) {
+    public RiderController(RiderLocationService locations, RequestDispatcher dispatcher) {
         this.locations = locations;
+        this.dispatcher = dispatcher;
     }
 
     public record NearbyResponse(List<NearbyRider> riders) {}
@@ -35,7 +38,9 @@ public class RiderController {
     @PostMapping("/{id}/location")
     @PreAuthorize("hasRole('RIDER') and #id == principal.id()")
     public RiderPosition ping(@PathVariable UUID id, @Valid @RequestBody Location location) {
-        return locations.ping(id, location.lat(), location.lng());
+        RiderPosition position = locations.ping(id, location.lat(), location.lng());
+        dispatcher.runSometimes();
+        return position;
     }
 
     @Operation(summary = "Rider or admin: a rider's last position")

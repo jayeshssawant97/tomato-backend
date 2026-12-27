@@ -5,6 +5,7 @@ import com.tomato.backend.dto.OrderResponse;
 import com.tomato.backend.entity.OrderStatus;
 import com.tomato.backend.security.AuthUser;
 import com.tomato.backend.service.OrderService;
+import com.tomato.backend.service.RequestDispatcher;
 import io.swagger.v3.oas.annotations.Operation;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
@@ -20,9 +21,11 @@ import java.util.UUID;
 public class OrderController {
 
     private final OrderService orderService;
+    private final RequestDispatcher dispatcher;
 
-    public OrderController(OrderService orderService) {
+    public OrderController(OrderService orderService, RequestDispatcher dispatcher) {
         this.orderService = orderService;
+        this.dispatcher = dispatcher;
     }
 
     public record StatusRequest(@NotNull OrderStatus status) {}
@@ -50,6 +53,8 @@ public class OrderController {
             @PathVariable UUID id,
             @AuthenticationPrincipal AuthUser user,
             @Valid @RequestBody StatusRequest request) {
-        return OrderResponse.from(orderService.changeStatus(id, request.status(), user));
+        OrderResponse changed = OrderResponse.from(orderService.changeStatus(id, request.status(), user));
+        dispatcher.runNow(); // the order may need a rider now, or a rider may be free again
+        return changed;
     }
 }

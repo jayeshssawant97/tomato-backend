@@ -6,6 +6,7 @@ import com.tomato.backend.dto.TrackingUpdate;
 import com.tomato.backend.repository.OrderRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.event.ContextClosedEvent;
 import org.springframework.context.event.EventListener;
 import org.springframework.data.redis.connection.Message;
@@ -38,11 +39,14 @@ public class TrackingService implements MessageListener {
 
     private final OrderRepository orders;
     private final RiderLocationService locations;
+    private final Duration maxConnection;
     private final Set<Tracker> trackers = ConcurrentHashMap.newKeySet();
 
-    public TrackingService(OrderRepository orders, RiderLocationService locations) {
+    public TrackingService(OrderRepository orders, RiderLocationService locations,
+                           @Value("${app.tracking.max-connection}") Duration maxConnection) {
         this.orders = orders;
         this.locations = locations;
+        this.maxConnection = maxConnection;
     }
 
     private static class Tracker {
@@ -92,8 +96,10 @@ public class TrackingService implements MessageListener {
     }
 
     private void run(Tracker tracker) {
+        // Ends the stream cleanly before the platform would cut it. Browsers reconnect by themselves.
+        Instant end = maxConnection.isZero() ? Instant.MAX : Instant.now().plus(maxConnection);
         try {
-            while (true) {
+            while (Instant.now().isBefore(end)) {
                 tracker.news.tryAcquire(REFRESH_SECONDS, TimeUnit.SECONDS);
                 tracker.news.drainPermits(); // several changes at once need only one update
                 if (tracker.closed) {
@@ -113,6 +119,7 @@ public class TrackingService implements MessageListener {
                     return;
                 }
             }
+            tracker.emitter.complete();
         } catch (IOException | IllegalStateException e) {
             // The customer closed the page
         } catch (InterruptedException e) {
@@ -130,7 +137,7 @@ public class TrackingService implements MessageListener {
         TrackingUpdate.Rider rider = order.riderId() == null ? null
                 : position == null ? new TrackingUpdate.Rider(order.riderId(), null, null, false, null)
                 : new TrackingUpdate.Rider(order.riderId(), position.lat(), position.lng(),
-                position.online(), position.lastSeen());
+                        position.online(), position.lastSeen());
 
         Instant now = Instant.now();
         Duration left = EtaCalculator.remaining(order, position, now);

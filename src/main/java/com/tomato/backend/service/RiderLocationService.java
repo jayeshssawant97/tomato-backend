@@ -31,7 +31,6 @@ public class RiderLocationService {
             redis.call('ZADD', KEYS[2], ARGV[4], ARGV[1])
             redis.call('HSET', KEYS[3], 'lat', ARGV[2], 'lng', ARGV[3], 'seen', ARGV[4])
             redis.call('EXPIRE', KEYS[3], ARGV[5])
-            redis.call('PUBLISH', 'tracking', ARGV[1])
             return 1
             """, Long.class);
 
@@ -66,6 +65,7 @@ public class RiderLocationService {
         redis.execute(PING, List.of(GEO, SEEN, key(riderId)),
                 riderId.toString(), String.valueOf(lat), String.valueOf(lng),
                 String.valueOf(now.toEpochMilli()), String.valueOf(KEEP_LAST_POSITION.toSeconds()));
+        redis.convertAndSend(TrackingService.CHANNEL, riderId.toString()); // wakes customers who follow this rider
         return new RiderPosition(riderId, lat, lng, true, now);
     }
 
