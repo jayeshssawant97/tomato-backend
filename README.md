@@ -10,7 +10,6 @@ Built with Java 25, Spring Boot 4, PostgreSQL and Redis. API documentation: **`/
 - [API](#api)
 - [Deploy to Vercel](#deploy-to-vercel)
 - [Tests and simulator](#tests-and-simulator)
-- [Design decisions](#design-decisions)
 - [Known limits](#known-limits)
 
 ## How it works
@@ -79,63 +78,7 @@ flowchart TB
     support -.-> claude
 ```
 
-### Dispatch: from ready to rider
-
-```mermaid
-sequenceDiagram
-    participant K as Restaurant
-    participant A as Order API
-    participant P as PostgreSQL
-    participant D as Dispatch
-    participant G as Redis GEO
-    participant R as Rider
-
-    K->>A: status READY
-    A->>P: save status and queue job together
-    D->>P: take one job (SKIP LOCKED)
-    D->>G: online riders near the restaurant
-    G-->>D: nearest first
-    D->>P: reserve a place, save the offer
-    R->>A: GET offers
-    A-->>R: offer, valid for 30 seconds
-    alt accepts
-        R->>A: accept
-        A->>P: lock the order, set the rider
-    else declines or stays silent
-        D->>P: close the offer, free the place, try the next rider
-    end
-```
-
-**Why two riders can never get one order**
-
-- Accept, decline, cancel and expiry all lock the order row first, so exactly one of them wins.
-- A unique index in PostgreSQL allows only one live offer per order. Even a bug in our code could not break this.
-
-**Why a rider is never over capacity**
-
-- A place is reserved when the offer is made, not when it is accepted. Checking and reserving is one SQL statement.
-- A database constraint also refuses more orders than the capacity.
-
-**Why no order is lost**
-
-- The job is saved in the same transaction as the `READY` status. If the app crashes, the job is still there after the restart.
-
-### Live tracking
-
-Every rider ping and every order change publishes an id on a Redis channel. Each running copy of the app listens and sends the new state to the customers connected to it. So it does not matter which copy the rider and the customer are connected to.
-
-### Modules
-
-| Module | Main classes |
-|---|---|
-| Login and roles | `AuthController`, `JwtAuthFilter`, `SecurityConfig` |
-| Orders | `OrderService`, `OrderStatus` (allowed status changes) |
-| Payments | `PaymentController`, `PaymentService` |
-| Rider locations | `RiderLocationService` |
-| Dispatch | `DispatchService`, `OfferService`, `DispatchWorker`, `RequestDispatcher` |
-| Tracking | `TrackingService`, `EtaCalculator` |
-| Support and delays | `SupportService`, `SupportTools`, `ClaudeSupport`, `DelayClassifier` |
-| Test accounts | `EvalService`, `EvalController` |
+**More detail in [ARCHITECTURE.md](ARCHITECTURE.md):** data model, dispatch and its race conditions, offer timeouts, how location writes scale, live tracking, failure handling and design decisions.
 
 ## Run it on your computer
 
@@ -292,17 +235,6 @@ python3 simulator/simulate.py
 By default it uses 200 orders and 100 riders and takes about 3 minutes. At the end it checks that every order arrived, no order had two riders, and no rider was over capacity.
 
 Result on one MacBook: 200 of 200 delivered, every offer made within 0.2 seconds of the order being ready.
-
-## Design decisions
-
-| Decision | Why |
-|---|---|
-| Queue in PostgreSQL, not RabbitMQ | The job and the order status are saved together, so they can never disagree. 50,000 orders a day is less than one per second on average, which PostgreSQL handles easily |
-| Rider positions only in Redis | Positions arrive every 5 seconds and are outdated just as fast. Redis finds the nearest riders directly |
-| Server-Sent Events, not WebSocket | Updates only go from server to customer. It is plain HTTP, and browsers reconnect automatically |
-| Offer with 30 seconds to answer | Riders can say no, and a silent phone does not block the order |
-| AI only writes the support answer | Facts come from database lookups. Without AI, or if it fails, fixed rules answer |
-| One application | Easy to run and deploy. The modules are separate, so one can be moved out later |
 
 ## Known limits
 
