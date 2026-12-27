@@ -3,6 +3,7 @@ package com.tomato.backend.controller;
 import com.tomato.backend.dto.DelayReason;
 import com.tomato.backend.dto.OrderReport;
 import com.tomato.backend.service.OrderReportService;
+import io.swagger.v3.oas.annotations.Operation;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -28,6 +29,7 @@ public class OpsController {
     // counts uses each order's main reason, so every order is counted once
     public record DelaysResponse(Map<DelayReason, Long> counts, List<OrderReport> orders) {}
 
+    @Operation(summary = "Admin: delayed orders and the reasons")
     @GetMapping("/delays")
     public DelaysResponse delays(@RequestParam(defaultValue = "24") @Min(1) @Max(168) int hours) {
         List<OrderReport> delayed = reports.delayedSince(Instant.now().minus(Duration.ofHours(hours)));

@@ -14,6 +14,12 @@ public interface RiderLoadRepository extends JpaRepository<RiderLoad, UUID> {
     @Query("select r.riderId from RiderLoad r where r.riderId in :riderIds and r.activeOrders >= r.capacity")
     Set<UUID> findFull(Collection<UUID> riderIds);
 
+    @Modifying
+    @Query(nativeQuery = true, value = """
+            insert into rider_loads (rider_id, capacity, active_orders) values (:riderId, :capacity, 0)
+            """)
+    void create(UUID riderId, int capacity);
+
     // Checks and takes one place in a single statement. Returns 0 if the rider is full.
     @Modifying
     @Query(nativeQuery = true, value = """

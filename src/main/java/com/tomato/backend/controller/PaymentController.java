@@ -4,6 +4,10 @@ import com.tomato.backend.dto.PaymentWebhookEvent;
 import com.tomato.backend.exception.ApiException;
 import com.tomato.backend.security.WebhookSigner;
 import com.tomato.backend.service.PaymentService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.security.SecurityRequirements;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 import tools.jackson.core.JacksonException;
@@ -26,9 +30,13 @@ public class PaymentController {
     public record WebhookResponse(boolean received, PaymentService.Result result) {}
 
     // byte[] on purpose: the signature covers the exact bytes sent, so check them before parsing
+    @Operation(summary = "Payment provider: report a payment. Header X-Signature: t=<unix seconds>,v1=<hex HMAC-SHA256(secret, t.body)>")
+    @SecurityRequirements
     @PostMapping("/webhook")
     public WebhookResponse webhook(
             @RequestHeader(name = "X-Signature", required = false) String signature,
+            @io.swagger.v3.oas.annotations.parameters.RequestBody(content = @Content(
+                    mediaType = "application/json", schema = @Schema(implementation = PaymentWebhookEvent.class)))
             @RequestBody byte[] rawBody) {
 
         if (!signer.isValid(signature, rawBody)) {

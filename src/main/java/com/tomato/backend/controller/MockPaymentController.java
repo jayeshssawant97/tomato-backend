@@ -7,6 +7,7 @@ import com.tomato.backend.exception.ApiException;
 import com.tomato.backend.security.AuthUser;
 import com.tomato.backend.service.MockPaymentProvider;
 import com.tomato.backend.service.OrderService;
+import io.swagger.v3.oas.annotations.Operation;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -30,6 +31,7 @@ public class MockPaymentController {
 
     public record PayResponse(String eventId, String message) {}
 
+    @Operation(summary = "Customer: pay with the mock provider, which then calls the webhook")
     @PostMapping("/api/orders/{id}/pay")
     @ResponseStatus(HttpStatus.ACCEPTED)
     @PreAuthorize("hasRole('CUSTOMER')")

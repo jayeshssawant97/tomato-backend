@@ -3,6 +3,7 @@ package com.tomato.backend.controller;
 import com.tomato.backend.security.AuthUser;
 import com.tomato.backend.service.OrderService;
 import com.tomato.backend.service.TrackingService;
+import io.swagger.v3.oas.annotations.Operation;
 import org.springframework.http.CacheControl;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -26,6 +27,7 @@ public class TrackingController {
     }
 
     // Server-Sent Events: the connection stays open and we keep writing updates to it
+    @Operation(summary = "Follow an order live (Server-Sent Events). Browsers may send the token as ?token=")
     @GetMapping("/api/orders/{id}/track")
     public ResponseEntity<SseEmitter> track(@PathVariable UUID id, @AuthenticationPrincipal AuthUser user) {
         orderService.get(id, user); // 404 or 403 if this user may not see the order

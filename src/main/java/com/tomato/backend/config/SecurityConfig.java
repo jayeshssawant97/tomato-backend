@@ -3,6 +3,8 @@ package com.tomato.backend.config;
 import com.tomato.backend.exception.ErrorResponse;
 import com.tomato.backend.security.JwtAuthFilter;
 import com.tomato.backend.security.JwtService;
+import com.tomato.backend.security.RateLimitFilter;
+import com.tomato.backend.security.RateLimiter;
 import jakarta.servlet.DispatcherType;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.context.annotation.Bean;
@@ -38,7 +40,8 @@ public class SecurityConfig {
     }
 
     @Bean
-    public SecurityFilterChain securityFilterChain(HttpSecurity http, JwtService jwtService)
+    public SecurityFilterChain securityFilterChain(HttpSecurity http, JwtService jwtService,
+                                                   RateLimiter rateLimiter)
             throws Exception {
 
         http
@@ -50,6 +53,9 @@ public class SecurityConfig {
                         // Needed later for live tracking (SSE) and for error pages
                         .dispatcherTypeMatchers(DispatcherType.ASYNC, DispatcherType.ERROR).permitAll()
                         .requestMatchers("/health").permitAll()
+                        .requestMatchers("/docs", "/openapi.json/**", "/openapi.json.yaml", "/swagger-ui/**").permitAll()
+                        // Answers 404 unless EVAL_ENABLED=true
+                        .requestMatchers(HttpMethod.POST, "/api/eval/actors").permitAll()
                         // No JWT here: the webhook proves itself with its signature
                         .requestMatchers(HttpMethod.POST, "/api/payments/webhook").permitAll()
                         .requestMatchers("/api/auth/register", "/api/auth/login").permitAll()
@@ -62,6 +68,7 @@ public class SecurityConfig {
                                 writeError(response, 403, "FORBIDDEN", "You are not allowed to do this"))
                 )
                 .addFilterBefore(new JwtAuthFilter(jwtService), UsernamePasswordAuthenticationFilter.class)
+                .addFilterAfter(new RateLimitFilter(rateLimiter, objectMapper), JwtAuthFilter.class)
                 .formLogin(form -> form.disable())
                 .httpBasic(basic -> basic.disable());
 

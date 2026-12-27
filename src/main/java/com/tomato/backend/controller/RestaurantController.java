@@ -7,6 +7,7 @@ import com.tomato.backend.exception.ApiException;
 import com.tomato.backend.repository.MenuItemRepository;
 import com.tomato.backend.repository.RestaurantRepository;
 import com.tomato.backend.security.AuthUser;
+import io.swagger.v3.oas.annotations.Operation;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
 import org.springframework.http.HttpStatus;
@@ -45,6 +46,7 @@ public class RestaurantController {
     }
 
     // Create or update my restaurant
+    @Operation(summary = "Restaurant: create or update my restaurant")
     @PutMapping("/me")
     @PreAuthorize("hasRole('RESTAURANT')")
     public Restaurant saveProfile(@AuthenticationPrincipal AuthUser user,
@@ -53,6 +55,7 @@ public class RestaurantController {
                 request.location().lat(), request.location().lng()));
     }
 
+    @Operation(summary = "Restaurant: add a menu item")
     @PostMapping("/me/menu")
     @ResponseStatus(HttpStatus.CREATED)
     @PreAuthorize("hasRole('RESTAURANT')")
@@ -63,6 +66,7 @@ public class RestaurantController {
                 new MenuItem(user.id(), request.name().trim(), request.price())));
     }
 
+    @Operation(summary = "Any user: a restaurant's menu")
     @GetMapping("/{id}/menu")
     public List<MenuItemResponse> menu(@PathVariable UUID id) {
         requireRestaurant(id);

@@ -5,6 +5,7 @@ import com.tomato.backend.dto.NearbyRider;
 import com.tomato.backend.dto.RiderPosition;
 import com.tomato.backend.exception.ApiException;
 import com.tomato.backend.service.RiderLocationService;
+import io.swagger.v3.oas.annotations.Operation;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
@@ -30,12 +31,14 @@ public class RiderController {
     public record NearbyResponse(List<NearbyRider> riders) {}
 
     // The rider app calls this every 5 seconds
+    @Operation(summary = "Rider: send my position (every 5 seconds; offline after 60 silent seconds)")
     @PostMapping("/{id}/location")
     @PreAuthorize("hasRole('RIDER') and #id == principal.id()")
     public RiderPosition ping(@PathVariable UUID id, @Valid @RequestBody Location location) {
         return locations.ping(id, location.lat(), location.lng());
     }
 
+    @Operation(summary = "Rider or admin: a rider's last position")
     @GetMapping("/{id}/location")
     @PreAuthorize("hasRole('ADMIN') or (hasRole('RIDER') and #id == principal.id())")
     public RiderPosition get(@PathVariable UUID id) {
@@ -43,6 +46,7 @@ public class RiderController {
                 "LOCATION_NOT_FOUND", "This rider has not sent a location in the last day"));
     }
 
+    @Operation(summary = "Admin: online riders near a point, nearest first")
     @GetMapping("/nearby")
     @PreAuthorize("hasRole('ADMIN')")
     public NearbyResponse nearby(

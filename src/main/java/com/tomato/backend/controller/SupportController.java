@@ -4,6 +4,7 @@ import com.fasterxml.jackson.annotation.JsonAlias;
 import com.tomato.backend.dto.SupportAnswer;
 import com.tomato.backend.security.AuthUser;
 import com.tomato.backend.service.SupportService;
+import io.swagger.v3.oas.annotations.Operation;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
@@ -27,6 +28,7 @@ public class SupportController {
             @NotBlank @Size(max = 1000) @JsonAlias({"message", "query", "text"}) String question,
             @JsonAlias("orderId") UUID orderId) {}
 
+    @Operation(summary = "Ask about an order, for example \"where is my order?\" or \"why is it late?\"")
     @PostMapping("/ask")
     public SupportAnswer ask(@Valid @RequestBody AskRequest request, @AuthenticationPrincipal AuthUser user) {
         return supportService.ask(request.question(), request.orderId(), user);
